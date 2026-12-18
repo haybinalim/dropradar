@@ -15,6 +15,11 @@ import { normalizeUrl } from "./normalize";
 const EXTRACTION_SCHEMA = {
   type: "object",
   properties: {
+    hasOffer: {
+      type: "boolean",
+      description:
+        "True only if the page actually describes a free-credit, free-trial or promotional offer a visitor can claim. False for changelogs, pricing pages without a promo, blog posts, or pages with no claimable offer.",
+    },
     title: {
       type: "string",
       description: "Short headline of the free-credit / promo offer, e.g. '600 free credits for new accounts'.",
@@ -42,10 +47,11 @@ const EXTRACTION_SCHEMA = {
       description: "Offer end date as ISO 8601 if stated on the page, otherwise null.",
     },
   },
-  required: ["title", "product", "amount", "conditions", "cardRequired", "cardKnown", "deadline"],
+  required: ["hasOffer", "title", "product", "amount", "conditions", "cardRequired", "cardKnown", "deadline"],
 } as const;
 
 interface ExtractedDrop {
+  hasOffer: boolean;
   title: string;
   product: string;
   amount: string;
@@ -59,6 +65,7 @@ function isExtractedDrop(value: unknown): value is ExtractedDrop {
   if (typeof value !== "object" || value === null) return false;
   const d = value as Record<string, unknown>;
   return (
+    typeof d.hasOffer === "boolean" &&
     typeof d.title === "string" &&
     typeof d.product === "string" &&
     typeof d.amount === "string" &&
@@ -71,7 +78,14 @@ function isExtractedDrop(value: unknown): value is ExtractedDrop {
 
 export const verifyDrop = action({
   args: { url: v.string() },
-  handler: async (ctx, args) => {
+  handler: async (
+    ctx,
+    args,
+  ): Promise<
+    | { status: "error"; message: string }
+    | { status: "duplicate"; message: string }
+    | { status: "added"; id: string }
+  > => {
     const normalizedUrl = normalizeUrl(args.url);
     if (!normalizedUrl) {
       return {
@@ -117,7 +131,7 @@ export const verifyDrop = action({
               prompt:
                 "Extract the free-credit or promotional offer described on this page. " +
                 "Only use facts stated on the page; do not invent amounts, deadlines or conditions. " +
-                "If the page describes no free-credit/promo offer, still return the closest matching fields.",
+                "Set hasOffer to false if the page describes no claimable free-credit/promo offer.",
             },
           ],
         }),
@@ -143,6 +157,17 @@ export const verifyDrop = action({
       return {
         status: "error" as const,
         message: "No clear free-credit offer could be extracted from that page. Add it manually below.",
+      };
+    }
+
+    const amountLooksEmpty = /^(n\/a|none|no offer|not stated|unknown|-)$/i.test(
+      extracted.amount.trim(),
+    );
+    if (!extracted.hasOffer || amountLooksEmpty) {
+      return {
+        status: "error" as const,
+        message:
+          "That page does not describe a claimable free-credit offer, so nothing was added. Paste the official offer page, or add the drop manually below.",
       };
     }
 

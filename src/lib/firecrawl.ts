@@ -8,6 +8,11 @@ import { z } from "zod";
  * bundles only the convex/ directory.
  */
 export const extractedDropSchema = z.object({
+  hasOffer: z
+    .boolean()
+    .describe(
+      "True only if the page actually describes a claimable free-credit, free-trial or promotional offer. False for changelogs, plain pricing pages, or pages with no claimable offer.",
+    ),
   title: z.string().min(1).describe("Short headline of the free-credit / promo offer."),
   product: z.string().min(1).describe("Product or company name offering the credits."),
   amount: z.string().min(1).describe("What you get, e.g. '600 credits' or '1,000 credits / month'."),
@@ -31,7 +36,8 @@ export type ExtractedDrop = z.infer<typeof extractedDropSchema>;
 
 const EXTRACTION_PROMPT =
   "Extract the free-credit or promotional offer described on this page. " +
-  "Only use facts stated on the page; do not invent amounts, deadlines or conditions.";
+  "Only use facts stated on the page; do not invent amounts, deadlines or conditions. " +
+  "Set hasOffer to false if the page describes no claimable free-credit/promo offer.";
 
 /**
  * Scrape one official offer page with Firecrawl's JSON extraction.
@@ -67,6 +73,9 @@ export async function extractDropFromUrl(url: string, apiKey: string): Promise<E
   const parsed = extractedDropSchema.safeParse(raw);
   if (!parsed.success) {
     throw new Error("No clear free-credit offer could be extracted from that page.");
+  }
+  if (!parsed.data.hasOffer || /^(n\/a|none|no offer|not stated|unknown|-)$/i.test(parsed.data.amount.trim())) {
+    throw new Error("That page does not describe a claimable free-credit offer.");
   }
   return parsed.data;
 }

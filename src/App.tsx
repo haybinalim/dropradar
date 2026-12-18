@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 import { SEED_DROPS } from "../convex/seedData";
 import { normalizeUrl } from "../convex/normalize";
 import type { Drop, ManualDropInput, VerifyResult } from "./lib/types";
@@ -29,7 +30,7 @@ export function LiveApp() {
     verify: (url) => verifyAction({ url }),
     addManual: (input) => addManualMutation(input),
     vote: async (dropId, kind) => {
-      await voteMutation({ dropId, kind });
+      await voteMutation({ dropId: dropId as Id<"drops">, kind });
     },
   };
 
