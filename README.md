@@ -13,6 +13,8 @@ The app is new: it was started on 18 Dec 2026 for this hackathon.
 
 **Live:** https://dropradar-lemon.vercel.app
 
+![DropRadar demo](public/demo.gif)
+
 ## Partner usage
 
 - **Convex** — the realtime backend. `drops` and `votes` tables
