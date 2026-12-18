@@ -41,3 +41,8 @@
   before spending a scrape credit, and pages with no claimable offer are
   refused instead of published. Deployed to Vercel:
   https://dropradar-lemon.vercel.app
+- Same evening: 3 fresh drops added through the live pipeline (Hookbird
+  300 credits, Creame AI 15 credits, Kindred Voice free start — all
+  confirmed no-card on their official pages), vote duplicate + hourly
+  rate-limit guard, Open Graph/Twitter card image, Sentry error
+  monitoring wired behind `VITE_SENTRY_DSN`.

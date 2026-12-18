@@ -18,6 +18,17 @@ interface Handlers {
   vote: (dropId: string, kind: "works" | "expired") => Promise<void>;
 }
 
+/** Anonymous per-browser voter id, used server-side for duplicate/rate checks. */
+function voterKey(): string {
+  const KEY = "dropradar-voter";
+  let value = localStorage.getItem(KEY);
+  if (!value) {
+    value = crypto.randomUUID();
+    localStorage.setItem(KEY, value);
+  }
+  return value;
+}
+
 /* ------------------------------- live mode ------------------------------- */
 
 export function LiveApp() {
@@ -30,7 +41,7 @@ export function LiveApp() {
     verify: (url) => verifyAction({ url }),
     addManual: (input) => addManualMutation(input),
     vote: async (dropId, kind) => {
-      await voteMutation({ dropId: dropId as Id<"drops">, kind });
+      await voteMutation({ dropId: dropId as Id<"drops">, kind, voterKey: voterKey() });
     },
   };
 

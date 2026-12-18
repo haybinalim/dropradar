@@ -31,6 +31,8 @@ The app is new: it was started on 18 Dec 2026 for this hackathon.
   `scrape → Zod-validate → dedup → publish`, registered in
   `src/mastra/index.ts`. It mirrors the Convex action and can be driven from
   a worker or the Mastra playground with `FIRECRAWL_API_KEY` set.
+- **Sentry** — frontend error monitoring (`src/main.tsx`), enabled when
+  `VITE_SENTRY_DSN` is set in the deploy environment.
 
 Seed cards were verified against their official pages during the 17–18 Dec
 2026 promo scans. Card requirements are only claimed when the official page

@@ -25,6 +25,10 @@ export default defineSchema({
   votes: defineTable({
     dropId: v.id("drops"),
     kind: v.union(v.literal("works"), v.literal("expired")),
+    // Anonymous per-browser voter id (localStorage) for duplicate/rate checks.
+    voterKey: v.optional(v.string()),
     createdAt: v.number(),
-  }).index("by_drop", ["dropId"]),
+  })
+    .index("by_drop", ["dropId"])
+    .index("by_voter", ["voterKey", "createdAt"]),
 });

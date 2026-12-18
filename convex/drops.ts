@@ -41,16 +41,32 @@ export const vote = mutation({
   args: {
     dropId: v.id("drops"),
     kind: v.union(v.literal("works"), v.literal("expired")),
+    voterKey: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const drop = await ctx.db.get(args.dropId);
     if (!drop) throw new Error("Drop not found");
+    if (args.voterKey) {
+      const mine = await ctx.db
+        .query("votes")
+        .withIndex("by_voter", (q) => q.eq("voterKey", args.voterKey))
+        .collect();
+      // One vote per drop per browser, and a simple hourly rate cap.
+      if (mine.some((entry) => entry.dropId === args.dropId)) {
+        return { ok: false as const, reason: "already-voted" as const };
+      }
+      const hourAgo = Date.now() - 60 * 60 * 1000;
+      if (mine.filter((entry) => entry.createdAt > hourAgo).length >= 30) {
+        return { ok: false as const, reason: "rate-limited" as const };
+      }
+    }
     await ctx.db.insert("votes", {
       dropId: args.dropId,
       kind: args.kind,
+      ...(args.voterKey ? { voterKey: args.voterKey } : {}),
       createdAt: Date.now(),
     });
-    return { ok: true };
+    return { ok: true as const };
   },
 });
 
