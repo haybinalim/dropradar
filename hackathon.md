@@ -35,3 +35,9 @@
   environment, seed the live feed, deploy, test the demo URL end-to-end,
   share on X tagging @convex and partners, submit before the Week 1
   deadline (20 Dec 23:59 PT).
+- Later the same day: Convex production deployment linked and seeded with
+  the 6 verified drops, Firecrawl key placed in the Convex environment
+  (dev + prod), verify pipeline tested live — duplicate URLs are rejected
+  before spending a scrape credit, and pages with no claimable offer are
+  refused instead of published. Deployed to Vercel:
+  https://dropradar-lemon.vercel.app

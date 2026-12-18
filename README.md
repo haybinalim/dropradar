@@ -11,6 +11,8 @@ votes and deadline countdowns.
 Built for **BUILD BREAK Week 1** (Convex + partners), 18–20 Dec 2026.
 The app is new: it was started on 18 Dec 2026 for this hackathon.
 
+**Live:** https://dropradar-lemon.vercel.app
+
 ## Partner usage
 
 - **Convex** — the realtime backend. `drops` and `votes` tables
