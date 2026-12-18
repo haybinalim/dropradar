@@ -1,3 +1,13 @@
+export type DropCategory = "llm" | "media" | "tool" | "hackathon" | "other";
+
+export const CATEGORY_LABELS: Record<DropCategory, string> = {
+  llm: "LLM credits",
+  media: "Image & video",
+  tool: "Tools & APIs",
+  hackathon: "Hackathons",
+  other: "Other",
+};
+
 export interface Drop {
   _id: string;
   title: string;
@@ -6,6 +16,7 @@ export interface Drop {
   conditions: string;
   cardRequired: boolean;
   cardKnown: boolean;
+  category?: DropCategory;
   deadline?: number;
   officialUrl: string;
   sourceUrl?: string;
@@ -29,6 +40,7 @@ export interface ManualDropInput {
   conditions: string;
   cardRequired: boolean;
   cardKnown: boolean;
+  category?: DropCategory;
   deadline?: number;
   officialUrl: string;
   sourceUrl?: string;

@@ -46,3 +46,6 @@
   confirmed no-card on their official pages), vote duplicate + hourly
   rate-limit guard, Open Graph/Twitter card image, Sentry error
   monitoring wired behind `VITE_SENTRY_DSN`.
+- Later: category filter (pipeline extracts the category, manual entry
+  picks it, existing cards backfilled) and an archived section for
+  drops whose deadline has passed; stats count live drops only.

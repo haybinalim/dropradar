@@ -3,6 +3,14 @@ import { internalMutation, internalQuery, mutation, query } from "./_generated/s
 import { normalizeUrl } from "./normalize";
 import { SEED_DROPS } from "./seedData";
 
+const categoryValidator = v.union(
+  v.literal("llm"),
+  v.literal("media"),
+  v.literal("tool"),
+  v.literal("hackathon"),
+  v.literal("other"),
+);
+
 const dropFields = {
   title: v.string(),
   product: v.string(),
@@ -10,6 +18,7 @@ const dropFields = {
   conditions: v.string(),
   cardRequired: v.boolean(),
   cardKnown: v.boolean(),
+  category: v.optional(categoryValidator),
   deadline: v.optional(v.number()),
   officialUrl: v.string(),
   sourceUrl: v.optional(v.string()),
@@ -176,5 +185,30 @@ export const insertVerified = internalMutation({
       verifiedAt: now,
     });
     return { status: "added" as const, id };
+  },
+});
+
+/** One-off backfill: assign categories to cards created before categories existed. */
+export const backfillCategories = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const byProduct: Record<string, "llm" | "media" | "tool" | "hackathon" | "other"> = {
+      "Xmax AI": "media",
+      "CodeRouter / TokenWatt": "llm",
+      Novagentum: "tool",
+      "MuseVideo2.tv": "media",
+      "HitPaw Edimakor": "media",
+      "Convex BUILD BREAK": "hackathon",
+      Hookbird: "media",
+      "Creame AI": "media",
+      "Kindred Voice AI": "tool",
+    };
+    let updated = 0;
+    for (const drop of await ctx.db.query("drops").collect()) {
+      if (drop.category) continue;
+      await ctx.db.patch(drop._id, { category: byProduct[drop.product] ?? "other" });
+      updated += 1;
+    }
+    return { updated };
   },
 });

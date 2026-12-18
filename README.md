@@ -34,6 +34,10 @@ The app is new: it was started on 18 Dec 2026 for this hackathon.
 - **Sentry** — frontend error monitoring (`src/main.tsx`), enabled when
   `VITE_SENTRY_DSN` is set in the deploy environment.
 
+Drops carry a category (LLM credits / Image & video / Tools & APIs /
+Hackathons / Other) extracted by the pipeline and filterable in the feed;
+offers whose deadline has passed move to an archived section at the bottom.
+
 Seed cards were verified against their official pages during the 17–18 Dec
 2026 promo scans. Card requirements are only claimed when the official page
 states them — otherwise the card says “Card: not stated”.

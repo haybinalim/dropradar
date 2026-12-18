@@ -26,6 +26,11 @@ export const extractedDropSchema = z.object({
   cardKnown: z
     .boolean()
     .describe("True if the page states the card requirement either way."),
+  category: z
+    .enum(["llm", "media", "tool", "hackathon", "other"])
+    .describe(
+      "Offer category: llm = LLM/model API credits, media = image/video/audio generation, tool = other tools and APIs, hackathon = hackathons and competitions, other = anything else.",
+    ),
   deadline: z
     .string()
     .nullable()

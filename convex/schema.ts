@@ -10,6 +10,15 @@ export default defineSchema({
     cardRequired: v.boolean(),
     // false = the official page did not state a card requirement either way.
     cardKnown: v.boolean(),
+    category: v.optional(
+      v.union(
+        v.literal("llm"),
+        v.literal("media"),
+        v.literal("tool"),
+        v.literal("hackathon"),
+        v.literal("other"),
+      ),
+    ),
     deadline: v.optional(v.number()), // epoch ms
     officialUrl: v.string(),
     normalizedUrl: v.string(),

@@ -4,7 +4,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { SEED_DROPS } from "../convex/seedData";
 import { normalizeUrl } from "../convex/normalize";
-import type { Drop, ManualDropInput, VerifyResult } from "./lib/types";
+import { CATEGORY_LABELS, type Drop, type DropCategory, type ManualDropInput, type VerifyResult } from "./lib/types";
 
 const CLOSING_SOON_MS = 30 * 24 * 60 * 60 * 1000;
 const URGENT_MS = 72 * 60 * 60 * 1000;
@@ -131,6 +131,7 @@ function Shell({
   demo: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [category, setCategory] = useState<DropCategory | "all">("all");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState<Notice>(null);
   const [now, setNow] = useState(Date.now());
@@ -140,9 +141,18 @@ function Shell({
     return () => clearInterval(t);
   }, []);
 
+  const live = useMemo(
+    () => (drops ?? []).filter((d) => !(d.deadline && d.deadline <= now)),
+    [drops, now],
+  );
+  const archived = useMemo(
+    () => (drops ?? []).filter((d) => d.deadline && d.deadline <= now),
+    [drops, now],
+  );
+
   const visible = useMemo(() => {
-    if (!drops) return [];
-    return drops.filter((d) => {
+    return live.filter((d) => {
+      if (category !== "all" && (d.category ?? "other") !== category) return false;
       if (filter === "closing" && !(d.deadline && d.deadline > now && d.deadline - now <= CLOSING_SOON_MS))
         return false;
       if (filter === "nocard" && !(d.cardKnown && !d.cardRequired)) return false;
@@ -152,12 +162,12 @@ function Shell({
       }
       return true;
     });
-  }, [drops, filter, search, now]);
+  }, [live, filter, category, search, now]);
 
-  const closingCount = drops?.filter(
-    (d) => d.deadline && d.deadline > now && d.deadline - now <= CLOSING_SOON_MS,
-  ).length;
-  const noCardCount = drops?.filter((d) => d.cardKnown && !d.cardRequired).length;
+  const closingCount = drops
+    ? live.filter((d) => d.deadline && d.deadline - now <= CLOSING_SOON_MS).length
+    : undefined;
+  const noCardCount = drops ? live.filter((d) => d.cardKnown && !d.cardRequired).length : undefined;
 
   return (
     <div className="page">
@@ -197,7 +207,7 @@ function Shell({
         </p>
         <div className="stats">
           <div>
-            <strong>{drops ? drops.length : "—"}</strong>
+            <strong>{drops ? live.length : "—"}</strong>
             <span>drops on radar</span>
           </div>
           <div>
@@ -252,6 +262,27 @@ function Shell({
               </button>
             ))}
           </div>
+          <div className="filters" role="tablist" aria-label="Filter by category">
+            <button
+              role="tab"
+              aria-selected={category === "all"}
+              className={category === "all" ? "chip chip-active" : "chip"}
+              onClick={() => setCategory("all")}
+            >
+              All categories
+            </button>
+            {(Object.keys(CATEGORY_LABELS) as DropCategory[]).map((key) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={category === key}
+                className={category === key ? "chip chip-active" : "chip"}
+                onClick={() => setCategory(key)}
+              >
+                {CATEGORY_LABELS[key]}
+              </button>
+            ))}
+          </div>
           <input
             className="search"
             type="search"
@@ -275,6 +306,17 @@ function Shell({
             <DropCard key={drop._id} drop={drop} now={now} handlers={handlers} setNotice={setNotice} />
           ))}
         </main>
+      )}
+
+      {archived.length > 0 && (
+        <details className="archive">
+          <summary>Archived — expired drops ({archived.length})</summary>
+          <main className="grid">
+            {archived.map((drop) => (
+              <DropCard key={drop._id} drop={drop} now={now} handlers={handlers} setNotice={setNotice} />
+            ))}
+          </main>
+        </details>
       )}
 
       <footer className="footer">
@@ -386,6 +428,7 @@ function ManualForm({
     officialUrl: initialUrl,
     deadline: "",
     card: "unknown" as "unknown" | "nocard" | "card",
+    category: "other" as DropCategory,
   });
   const [busy, setBusy] = useState(false);
 
@@ -405,6 +448,7 @@ function ManualForm({
         conditions: form.conditions.trim(),
         cardRequired: form.card === "card",
         cardKnown: form.card !== "unknown",
+        category: form.category,
         ...(Number.isFinite(deadlineMs) ? { deadline: deadlineMs } : {}),
         officialUrl: form.officialUrl.trim(),
       });
@@ -456,6 +500,16 @@ function ManualForm({
           <input type="date" value={form.deadline} onChange={set("deadline")} />
         </label>
         <label>
+          Category
+          <select value={form.category} onChange={set("category")}>
+            {(Object.keys(CATEGORY_LABELS) as DropCategory[]).map((key) => (
+              <option key={key} value={key}>
+                {CATEGORY_LABELS[key]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           Card requirement
           <select value={form.card} onChange={set("card")}>
             <option value="unknown">Not stated on official page</option>
@@ -475,7 +529,7 @@ function ManualForm({
 
 function countdown(deadline: number, now: number): { text: string; tone: "urgent" | "soon" | "calm" } {
   const diff = deadline - now;
-  if (diff <= 0) return { text: "Deadline passed", tone: "urgent" };
+  if (diff <= 0) return { text: "Expired", tone: "urgent" };
   const days = Math.floor(diff / 86_400_000);
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
   const text = days > 0 ? `${days}d ${hours}h left` : `${hours}h left`;
@@ -524,6 +578,8 @@ function DropCard({
       <h3>{drop.title}</h3>
       <p className="conditions">{drop.conditions}</p>
       <div className="badges">
+        <span className="badge badge-category">{CATEGORY_LABELS[drop.category ?? "other"]}</span>
+        {drop.deadline && drop.deadline <= now && <span className="badge badge-expired">Expired</span>}
         {drop.cardRequired ? (
           <span className="badge badge-card">Card required</span>
         ) : drop.cardKnown ? (

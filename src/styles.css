@@ -175,3 +175,10 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--lime-dim); 
 
 .empty { color: var(--muted); border: 1px dashed var(--line); border-radius: 16px; padding: 36px; text-align: center; }
 .footer { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 20px; color: var(--muted); font-size: 0.9rem; max-width: 78ch; }
+.badge-category { color: var(--lime); border-color: var(--lime-dim); }
+.badge-expired { color: var(--red); border-color: #7f1d1d; }
+.archive { margin-top: 40px; }
+.archive summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: 0.95rem; padding: 10px 0; }
+.archive summary:hover { color: var(--text); }
+.archive .grid { margin-top: 16px; opacity: 0.75; }
+.feed-controls { flex-wrap: wrap; }

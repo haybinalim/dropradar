@@ -8,6 +8,8 @@
  * cardKnown=false means the official page did not state a card requirement,
  * so the UI shows "Card: not stated" instead of claiming "no card".
  */
+export type DropCategory = "llm" | "media" | "tool" | "hackathon" | "other";
+
 export interface SeedDrop {
   title: string;
   product: string;
@@ -15,6 +17,7 @@ export interface SeedDrop {
   conditions: string;
   cardRequired: boolean;
   cardKnown: boolean;
+  category: DropCategory;
   deadline?: number; // epoch ms
   officialUrl: string;
   sourceUrl?: string;
@@ -24,6 +27,7 @@ export const SEED_DROPS: SeedDrop[] = [
   {
     title: "600 free credits for new accounts",
     product: "Xmax AI",
+    category: "media",
     amount: "600 credits",
     conditions:
       "Evaluation credits for new accounts on the real-time interactive AI video API (X2.2). Confirmed in the official FAQ; no end date stated. Card requirement not stated on the official page.",
@@ -35,6 +39,7 @@ export const SEED_DROPS: SeedDrop[] = [
   {
     title: "5 Qwen coding models free until Jan 6",
     product: "CodeRouter / TokenWatt",
+    category: "llm",
     amount: "Free model calls",
     conditions:
       "Call the tokenwatt Qwen models by name from coding agents (Claude Code / Cursor / Cline) and pay $0 until 6 Jan 2027 00:00 UTC. 100 requests/day per account, one concurrent; smart routing does not pick these models, the model name is required. No promo code. Card requirement not stated on the official page.",
@@ -47,6 +52,7 @@ export const SEED_DROPS: SeedDrop[] = [
   {
     title: "1,000 free credits every month, no card",
     product: "Novagentum",
+    category: "tool",
     amount: "1,000 credits / month",
     conditions:
       "Free account includes 1,000 monthly credits for Crawl / Scrape / Map (MCP + API). No card required, renews monthly, no end date stated.",
@@ -58,6 +64,7 @@ export const SEED_DROPS: SeedDrop[] = [
   {
     title: "40 free credits for new accounts",
     product: "MuseVideo2.tv",
+    category: "media",
     amount: "40 credits",
     conditions:
       "Text/image/voice to 4-30s AI video with sound. No promo code, no end date stated; free credits carry no commercial licence and failed generations are refunded. Card requirement not stated on the official page.",
@@ -69,6 +76,7 @@ export const SEED_DROPS: SeedDrop[] = [
   {
     title: "60 free AI credits a day for sharing a video",
     product: "HitPaw Edimakor",
+    category: "media",
     amount: "60 credits / day",
     conditions:
       "Publish a public New Year video made with Edimakor with the #EdimakorChristmas hashtag to claim 60 credits once a day (valid 30 days), until 11 Jan 2027 16:00 GMT+8. Card requirement not stated on the official page.",
@@ -81,6 +89,7 @@ export const SEED_DROPS: SeedDrop[] = [
   {
     title: "BUILD BREAK hackathon: $20k+ in prizes and partner credits",
     product: "Convex BUILD BREAK",
+    category: "hackathon",
     amount: "$20,000+ prize pool",
     conditions:
       "Five-week virtual hackathon by Convex and 12 partners, open worldwide, solo or teams of two, 18+. A new prize box opens every Monday; credits are awarded as prizes, not as a participant code. Final submission 16 Jan 2027 04:00 Istanbul time. Free to enter, no card.",

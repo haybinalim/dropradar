@@ -42,12 +42,18 @@ const EXTRACTION_SCHEMA = {
       type: "boolean",
       description: "True if the page states the card requirement either way (required or not required).",
     },
+    category: {
+      type: "string",
+      enum: ["llm", "media", "tool", "hackathon", "other"],
+      description:
+        "Offer category: llm = LLM/model API credits, media = image/video/audio generation, tool = other tools and APIs, hackathon = hackathons and competitions, other = anything else.",
+    },
     deadline: {
       type: ["string", "null"],
       description: "Offer end date as ISO 8601 if stated on the page, otherwise null.",
     },
   },
-  required: ["hasOffer", "title", "product", "amount", "conditions", "cardRequired", "cardKnown", "deadline"],
+  required: ["hasOffer", "title", "product", "amount", "conditions", "cardRequired", "cardKnown", "category", "deadline"],
 } as const;
 
 interface ExtractedDrop {
@@ -58,6 +64,7 @@ interface ExtractedDrop {
   conditions: string;
   cardRequired: boolean;
   cardKnown: boolean;
+  category: "llm" | "media" | "tool" | "hackathon" | "other";
   deadline: string | null;
 }
 
@@ -72,6 +79,7 @@ function isExtractedDrop(value: unknown): value is ExtractedDrop {
     typeof d.conditions === "string" &&
     typeof d.cardRequired === "boolean" &&
     typeof d.cardKnown === "boolean" &&
+    (d.category === "llm" || d.category === "media" || d.category === "tool" || d.category === "hackathon" || d.category === "other") &&
     (typeof d.deadline === "string" || d.deadline === null)
   );
 }
@@ -180,6 +188,7 @@ export const verifyDrop = action({
       conditions: extracted.conditions,
       cardRequired: extracted.cardRequired,
       cardKnown: extracted.cardKnown,
+      category: extracted.category,
       ...(Number.isFinite(deadlineMs) ? { deadline: deadlineMs } : {}),
       officialUrl: args.url,
     });
