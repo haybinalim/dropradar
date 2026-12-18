@@ -1,0 +1,164 @@
+import { v } from "convex/values";
+import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import { normalizeUrl } from "./normalize";
+import { SEED_DROPS } from "./seedData";
+
+const dropFields = {
+  title: v.string(),
+  product: v.string(),
+  amount: v.string(),
+  conditions: v.string(),
+  cardRequired: v.boolean(),
+  cardKnown: v.boolean(),
+  deadline: v.optional(v.number()),
+  officialUrl: v.string(),
+  sourceUrl: v.optional(v.string()),
+};
+
+/** Live feed: all drops with community vote counts, newest verification first. */
+export const list = query({
+  args: {},
+  handler: async (ctx) => {
+    const drops = await ctx.db.query("drops").collect();
+    const votes = await ctx.db.query("votes").collect();
+    const counts = new Map<string, { works: number; expired: number }>();
+    for (const vote of votes) {
+      const entry = counts.get(vote.dropId) ?? { works: 0, expired: 0 };
+      entry[vote.kind as "works" | "expired"] += 1;
+      counts.set(vote.dropId, entry);
+    }
+    return drops
+      .map((drop) => ({
+        ...drop,
+        worksVotes: counts.get(drop._id)?.works ?? 0,
+        expiredVotes: counts.get(drop._id)?.expired ?? 0,
+      }))
+      .sort((a, b) => b.verifiedAt - a.verifiedAt);
+  },
+});
+
+export const vote = mutation({
+  args: {
+    dropId: v.id("drops"),
+    kind: v.union(v.literal("works"), v.literal("expired")),
+  },
+  handler: async (ctx, args) => {
+    const drop = await ctx.db.get(args.dropId);
+    if (!drop) throw new Error("Drop not found");
+    await ctx.db.insert("votes", {
+      dropId: args.dropId,
+      kind: args.kind,
+      createdAt: Date.now(),
+    });
+    return { ok: true };
+  },
+});
+
+/**
+ * Manual entry fallback. Returns a duplicate result instead of throwing so
+ * the UI can show a friendly warning with the existing card's title.
+ */
+export const addManual = mutation({
+  args: dropFields,
+  handler: async (ctx, args) => {
+    const normalizedUrl = normalizeUrl(args.officialUrl);
+    if (!normalizedUrl) {
+      return { status: "error" as const, message: "That official URL does not look valid." };
+    }
+    const existing = await ctx.db
+      .query("drops")
+      .withIndex("by_normalizedUrl", (q) => q.eq("normalizedUrl", normalizedUrl))
+      .first();
+    if (existing) {
+      return {
+        status: "duplicate" as const,
+        message: `Already on the radar: "${existing.title}" (${existing.product}).`,
+      };
+    }
+    const now = Date.now();
+    const id = await ctx.db.insert("drops", {
+      ...args,
+      normalizedUrl,
+      status: "live",
+      origin: "manual",
+      createdAt: now,
+      verifiedAt: now,
+    });
+    return { status: "added" as const, id };
+  },
+});
+
+/** Idempotent seed: safe to run repeatedly, only inserts missing offers. */
+export const seed = mutation({
+  args: {},
+  handler: async (ctx) => {
+    let inserted = 0;
+    let skipped = 0;
+    for (const seed of SEED_DROPS) {
+      const normalizedUrl = normalizeUrl(seed.officialUrl);
+      if (!normalizedUrl) {
+        skipped += 1;
+        continue;
+      }
+      const existing = await ctx.db
+        .query("drops")
+        .withIndex("by_normalizedUrl", (q) => q.eq("normalizedUrl", normalizedUrl))
+        .first();
+      if (existing) {
+        skipped += 1;
+        continue;
+      }
+      const now = Date.now();
+      await ctx.db.insert("drops", {
+        ...seed,
+        normalizedUrl,
+        status: "live",
+        origin: "seed",
+        createdAt: now,
+        verifiedAt: now,
+      });
+      inserted += 1;
+    }
+    return { inserted, skipped };
+  },
+});
+
+export const findByNormalizedUrl = internalQuery({
+  args: { normalizedUrl: v.string() },
+  handler: async (ctx, args) => {
+    return await ctx.db
+      .query("drops")
+      .withIndex("by_normalizedUrl", (q) => q.eq("normalizedUrl", args.normalizedUrl))
+      .first();
+  },
+});
+
+export const insertVerified = internalMutation({
+  args: dropFields,
+  handler: async (ctx, args) => {
+    const normalizedUrl = normalizeUrl(args.officialUrl);
+    if (!normalizedUrl) {
+      return { status: "error" as const, message: "Invalid official URL." };
+    }
+    const existing = await ctx.db
+      .query("drops")
+      .withIndex("by_normalizedUrl", (q) => q.eq("normalizedUrl", normalizedUrl))
+      .first();
+    if (existing) {
+      return {
+        status: "duplicate" as const,
+        message: `Already on the radar: "${existing.title}" (${existing.product}).`,
+      };
+    }
+    const now = Date.now();
+    const id = await ctx.db.insert("drops", {
+      ...args,
+      normalizedUrl,
+      status: "live",
+      origin: "firecrawl",
+      createdAt: now,
+      verifiedAt: now,
+    });
+    return { status: "added" as const, id };
+  },
+});

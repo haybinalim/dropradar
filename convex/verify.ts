@@ -1,0 +1,162 @@
+import { v } from "convex/values";
+import { action } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { normalizeUrl } from "./normalize";
+
+/**
+ * Verify-a-drop pipeline (production path):
+ *   URL -> Firecrawl scrape with JSON extraction -> duplicate check -> publish.
+ *
+ * The Firecrawl key lives in the Convex deployment environment
+ * (FIRECRAWL_API_KEY), never in the frontend bundle. Every failure mode
+ * returns a structured result so the UI can fall back to manual entry.
+ */
+
+const EXTRACTION_SCHEMA = {
+  type: "object",
+  properties: {
+    title: {
+      type: "string",
+      description: "Short headline of the free-credit / promo offer, e.g. '600 free credits for new accounts'.",
+    },
+    product: { type: "string", description: "Product or company name offering the credits." },
+    amount: {
+      type: "string",
+      description: "What you get, e.g. '600 credits', '$20 credit', '1,000 credits / month'.",
+    },
+    conditions: {
+      type: "string",
+      description:
+        "Conditions in 1-3 sentences: who is eligible, promo code if any, limits, renewal. Only facts stated on the page.",
+    },
+    cardRequired: {
+      type: "boolean",
+      description: "True only if the page explicitly says a payment card is required to claim.",
+    },
+    cardKnown: {
+      type: "boolean",
+      description: "True if the page states the card requirement either way (required or not required).",
+    },
+    deadline: {
+      type: ["string", "null"],
+      description: "Offer end date as ISO 8601 if stated on the page, otherwise null.",
+    },
+  },
+  required: ["title", "product", "amount", "conditions", "cardRequired", "cardKnown", "deadline"],
+} as const;
+
+interface ExtractedDrop {
+  title: string;
+  product: string;
+  amount: string;
+  conditions: string;
+  cardRequired: boolean;
+  cardKnown: boolean;
+  deadline: string | null;
+}
+
+function isExtractedDrop(value: unknown): value is ExtractedDrop {
+  if (typeof value !== "object" || value === null) return false;
+  const d = value as Record<string, unknown>;
+  return (
+    typeof d.title === "string" &&
+    typeof d.product === "string" &&
+    typeof d.amount === "string" &&
+    typeof d.conditions === "string" &&
+    typeof d.cardRequired === "boolean" &&
+    typeof d.cardKnown === "boolean" &&
+    (typeof d.deadline === "string" || d.deadline === null)
+  );
+}
+
+export const verifyDrop = action({
+  args: { url: v.string() },
+  handler: async (ctx, args) => {
+    const normalizedUrl = normalizeUrl(args.url);
+    if (!normalizedUrl) {
+      return {
+        status: "error" as const,
+        message: "That does not look like a valid URL. Paste the official offer page link.",
+      };
+    }
+
+    // Duplicate check first: never spend a Firecrawl credit on a known drop.
+    const existing = await ctx.runQuery(internal.drops.findByNormalizedUrl, { normalizedUrl });
+    if (existing) {
+      return {
+        status: "duplicate" as const,
+        message: `Already on the radar: "${existing.title}" (${existing.product}).`,
+      };
+    }
+
+    const apiKey = (globalThis as { process?: { env: Record<string, string | undefined> } })
+      .process?.env.FIRECRAWL_API_KEY;
+    if (!apiKey) {
+      return {
+        status: "error" as const,
+        message:
+          "Automatic verification is not configured yet (missing Firecrawl key). Add the drop manually below.",
+      };
+    }
+
+    let extracted: unknown;
+    try {
+      const response = await fetch("https://api.firecrawl.dev/v2/scrape", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          url: args.url,
+          onlyMainContent: true,
+          formats: [
+            {
+              type: "json",
+              schema: EXTRACTION_SCHEMA,
+              prompt:
+                "Extract the free-credit or promotional offer described on this page. " +
+                "Only use facts stated on the page; do not invent amounts, deadlines or conditions. " +
+                "If the page describes no free-credit/promo offer, still return the closest matching fields.",
+            },
+          ],
+        }),
+      });
+      if (!response.ok) {
+        return {
+          status: "error" as const,
+          message: `Firecrawl could not read that page (HTTP ${response.status}). Add the drop manually below.`,
+        };
+      }
+      const payload = (await response.json()) as {
+        data?: { json?: unknown; extract?: unknown };
+      };
+      extracted = payload.data?.json ?? payload.data?.extract;
+    } catch {
+      return {
+        status: "error" as const,
+        message: "Could not reach Firecrawl to verify that page. Add the drop manually below.",
+      };
+    }
+
+    if (!isExtractedDrop(extracted)) {
+      return {
+        status: "error" as const,
+        message: "No clear free-credit offer could be extracted from that page. Add it manually below.",
+      };
+    }
+
+    const deadlineMs = extracted.deadline ? Date.parse(extracted.deadline) : NaN;
+
+    return await ctx.runMutation(internal.drops.insertVerified, {
+      title: extracted.title,
+      product: extracted.product,
+      amount: extracted.amount,
+      conditions: extracted.conditions,
+      cardRequired: extracted.cardRequired,
+      cardKnown: extracted.cardKnown,
+      ...(Number.isFinite(deadlineMs) ? { deadline: deadlineMs } : {}),
+      officialUrl: args.url,
+    });
+  },
+});
